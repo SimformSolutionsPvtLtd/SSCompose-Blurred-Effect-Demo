@@ -7,9 +7,16 @@ Compose 1.13 adds `BlurRadiusSpec`, a way to describe a blur whose radius **vari
 surface**: sharp in one place, blurred in another, with a smooth ramp between. You can shape it
 with linear or radial gradients, multi-stop gradients, or any `Shader` used as an intensity mask.
 
-| Feed | Focus | Fog | Lens |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/feed.png" width="200"/> | <img src="docs/screenshots/focus.png" width="200"/> | <img src="docs/screenshots/fog.png" width="200"/> | <img src="docs/screenshots/lens.png" width="200"/> |
+The demo also covers two related additions from the same release (Compose BOM `2026.11.01`):
+
+- **Window blur on `Dialog`:** `DialogProperties(blurBehindRadius, backgroundBlurRadius, scrimAlpha, windowShape)`,
+  with a fallback driven by `WindowInfo.isCrossWindowBlurEnabled`.
+- **Runtime shaders on `Modifier.border`:** a `ShaderBrush` backed by an AGSL `RuntimeShader` now
+  works as a border brush on every shape.
+
+| Feed | Dialog | Focus | Fog | Lens |
+|:---:|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/feed.png" width="160"/> | <img src="docs/screenshots/dialog.png" width="160"/> | <img src="docs/screenshots/focus.png" width="160"/> | <img src="docs/screenshots/fog.png" width="160"/> | <img src="docs/screenshots/lens.png" width="160"/> |
 
 ---
 
@@ -57,7 +64,15 @@ cut off.
 - The scroll state is read **inside the `blur { }` block**, so scrolling only re-runs the graphics
   layer and never recomposes the list.
 
-**Try:** scroll the list, then drag *Edge blur* and *Fade depth*.
+- A **Featured row** at the top uses a 4-stop **`horizontalGradient`**. Its left and right edges
+  blur only while there is more to scroll in that direction.
+- **Tap any card** to open a `Dialog` that blurs the window behind it with the new
+  `DialogProperties` options. If cross-window blur is off (battery saver or GPU support), it uses
+  a darker scrim and a more opaque card instead.
+- The dialog border is an animated AGSL shader (`AgslShaders.GLOW_BORDER`) passed to
+  `Modifier.border` through a `ShaderBrush`.
+
+**Try:** scroll the list and the Featured row, drag *Edge blur* and *Fade depth*, then tap a card.
 
 ```kotlin
 LazyColumn(Modifier.blur {
@@ -70,6 +85,28 @@ LazyColumn(Modifier.blur {
         BlurStop(1f, (edgeBlur * bottomEdge).dp),
     ))
 })
+
+// Dialog with window blur, and a fallback when the system has it turned off
+val blurEnabled = LocalWindowInfo.current.isCrossWindowBlurEnabled
+Dialog(
+    onDismissRequest = onDismiss,
+    properties = DialogProperties(
+        blurBehindRadius = 16.dp,
+        backgroundBlurRadius = 32.dp,
+        scrimAlpha = if (blurEnabled) 0.25f else 0.6f,
+        windowShape = RoundedCornerShape(28.dp),
+    ),
+) {
+    Column(
+        Modifier
+            .drawWithContent {
+                glow.setFloatUniform("resolution", size.width, size.height)
+                glow.setFloatUniform("time", time.value)
+                drawContent()
+            }
+            .border(2.dp, ShaderBrush(glow), RoundedCornerShape(28.dp))
+    ) { /* ... */ }
+}
 ```
 
 ---
@@ -176,7 +213,7 @@ Modifier.graphicsLayer {
 app/src/main/java/com/simform/composeblurredeffectdemo/
 ├── MainActivity.kt
 ├── shader/
-│   ├── AgslShaders.kt        # AURORA, FOG_MASK, LIQUID_LENS shader sources
+│   ├── AgslShaders.kt        # AURORA, GLOW_BORDER, FOG_MASK, LIQUID_LENS shader sources
 │   └── ShaderTime.kt         # frame clock for shader `time` uniforms
 └── ui/
     ├── DemoApp.kt            # shell: header, tab bar, API-level gate
@@ -202,7 +239,12 @@ paint shader drawn with a `ShaderBrush`.
 - **`BlurRadiusSpec.shader` configurations never compare equal**, so hoist the spec with
   `remember` and trigger re-resolution by reading state in the `blur { }` block.
 - **`Modifier.blur` blurs the composable's own content, not what's behind it.** Blur the content
-  layer and draw headers and controls on top of it, unblurred.
+  layer and draw headers and controls on top of it, unblurred. To blur what's behind a dialog, use
+  the `DialogProperties` blur options instead.
+- **Always plan for window blur being off.** Check `WindowInfo.isCrossWindowBlurEnabled` and use a
+  stronger scrim when it returns false.
+- **To animate a shader border, update its uniforms in a draw modifier placed before `border`.**
+  Reading the frame clock there redraws the border each frame without recomposing.
 
 ## Requirements
 

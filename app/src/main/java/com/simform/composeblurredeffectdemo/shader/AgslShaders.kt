@@ -2,9 +2,10 @@ package com.simform.composeblurredeffectdemo.shader
 
 /**
  * AGSL sources used across the demo. All of them run through [android.graphics.RuntimeShader]
- * (API 33+), in three different roles:
+ * (API 33+), in these roles:
  *
  *  - [AURORA] is a plain *paint* shader drawn through a `ShaderBrush`.
+ *  - [GLOW_BORDER] is a paint shader used as a `Modifier.border` brush (new in Compose 1.13).
  *  - [FOG_MASK] is a *blur-intensity mask* fed to Compose 1.13's `BlurRadiusSpec.shader`: its alpha
  *    channel (0..1) scales the max blur radius per pixel. It also doubles as a frost tint overlay.
  *  - [LIQUID_LENS] is a *RenderEffect* shader (`uniform shader content`) that is chained with a
@@ -37,6 +38,24 @@ object AgslShaders {
             float h = hash(cell);
             col += step(0.9975, h) * (0.55 + 0.45 * sin(time * 2.0 + h * 60.0));
             return half4(half3(col), 1.0);
+        }
+    """
+
+    /**
+     * Rotating rainbow glow for `Modifier.border`. Compose 1.13 supports a `ShaderBrush` backed by a
+     * `RuntimeShader` on borders of every shape. Uniforms: resolution, time.
+     */
+    const val GLOW_BORDER = """
+        uniform float2 resolution;
+        uniform float time;
+
+        half4 main(float2 coord) {
+            float2 c = coord - resolution * 0.5;
+            float a = atan(c.y, c.x) / 6.2831853 + 0.5;
+            float t = fract(a - time * 0.12);
+            float3 col = 0.5 + 0.5 * cos(6.2831853 * (t + float3(0.0, 0.33, 0.67)));
+            float glow = 0.6 + 0.4 * sin(6.2831853 * t * 2.0);
+            return half4(half3(col * glow), 1.0);
         }
     """
 

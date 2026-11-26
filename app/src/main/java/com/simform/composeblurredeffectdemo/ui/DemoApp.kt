@@ -48,7 +48,7 @@ import com.simform.composeblurredeffectdemo.ui.demos.FoggedGlassScreen
 import com.simform.composeblurredeffectdemo.ui.demos.LiquidLensScreen
 
 enum class Demo(val tab: String, val title: String, val api: String) {
-    Feed("Feed", "Edge-Fade Feed", "verticalGradient(stops) · scroll-reactive"),
+    Feed("Feed", "Edge-Fade Feed", "v/h gradients · Dialog blur · shader border"),
     Focus("Focus", "Focus Studio", "linearGradient tilt-shift · radialGradient spotlight"),
     Fog("Fog", "Fogged Glass", "BlurRadiusSpec.shader + wipeable AGSL mask"),
     Lens("Lens", "Liquid Lens", "AGSL RenderEffect + createRenderEffect()"),
@@ -147,7 +147,7 @@ private fun UnsupportedScreen() {
     Box(Modifier.fillMaxSize().background(Color(0xFF07080D)).padding(32.dp), contentAlignment = Alignment.Center) {
         Text(
             "Progressive blur and AGSL RuntimeShaders need Android 13 (API 33) or newer.\n\n" +
-                "On older versions, Modifier.blur(BlurRadiusSpec) leaves content unblurred.",
+                "On older versions, Compose draws progressive blur content unblurred.",
             color = Color.White,
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyLarge,
